@@ -5,6 +5,7 @@ import torch
 from transformers import AutoConfig
 from deepspec.eval.dspark import Gemma4DSparkEvaluator, Qwen3DSparkEvaluator
 from deepspec.eval.eagle3 import Gemma4Eagle3Evaluator, Qwen3Eagle3Evaluator
+from deepspec.eval.dflash import DFlashEvaluator
 from deepspec.utils import CustomJSONEncoder
 
 EVALUATORS = {
@@ -13,6 +14,7 @@ EVALUATORS = {
     "Qwen3Eagle3Model": Qwen3Eagle3Evaluator,
     "Gemma4Eagle3Model": Gemma4Eagle3Evaluator,
     "Eagle3DraftModel": Qwen3Eagle3Evaluator,
+    "DFlashDraftModel": DFlashEvaluator,
 }
 
 TASKS = [
@@ -42,6 +44,12 @@ def parse_args():
     parser.add_argument("--tensorboard-dir", type=str, default=None)
     parser.add_argument("--step", type=int, default=None,help=("step for tensorboard logging"),)
     parser.add_argument("--seed", type=int, default=980406)
+    parser.add_argument(
+        "--limit-samples",
+        type=int,
+        default=None,
+        help="Cap per-dataset sample count (used for smoke testing).",
+    )
     args = parser.parse_args()
     args.tasks = list(TASKS)
     return args

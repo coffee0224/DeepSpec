@@ -711,7 +711,14 @@ class BaseEvaluator:
         self.print_results()
 
     def evaluate(self) -> None:
+        limit_samples = getattr(self.args, "limit_samples", None)
         for dataset_name, max_samples in self.tasks:
+            if limit_samples is not None:
+                max_samples = (
+                    min(max_samples, limit_samples)
+                    if max_samples is not None
+                    else limit_samples
+                )
             responses = self.run_dataset(
                 dataset_name=dataset_name,
                 max_samples=max_samples,
