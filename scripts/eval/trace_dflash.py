@@ -125,6 +125,47 @@ def summarize_metrics(per_pos: dict[str, list[float]]) -> dict[str, float]:
     return out
 
 
+def bucket_metrics(
+    per_pos: dict[str, list[float]],
+    accept_len: int,
+    proposal_len: int,
+) -> dict[str, dict[str, Any]]:
+    """Group per-position metrics into accepted / mismatch / trailing buckets.
+
+    For each bucket returns the position count `n` and per-metric mean over
+    positions in that bucket. Empty buckets keep `n=0` and `*_mean=None`.
+
+      accepted : positions 0..accept_len-1 (draft tokens that matched target sample)
+      mismatch : position accept_len (first rejected; absent when all accepted)
+      trailing : positions accept_len+1..proposal_len-1 (ignored at runtime but
+                 still computed for diagnostics)
+    """
+    metric_keys = list(per_pos.keys())
+    out = {
+        name: {"n": 0, **{f"{m}_mean": None for m in metric_keys}}
+        for name in ("accepted", "mismatch", "trailing")
+    }
+    for pos in range(proposal_len):
+        if pos < accept_len:
+            bucket = "accepted"
+        elif pos == accept_len:
+            bucket = "mismatch"
+        else:
+            bucket = "trailing"
+        out[bucket]["n"] += 1
+        for m in metric_keys:
+            key = f"{m}_mean"
+            cur = out[bucket][key]
+            out[bucket][key] = per_pos[m][pos] if cur is None else cur + per_pos[m][pos]
+    for name, b in out.items():
+        if b["n"] > 0:
+            for m in metric_keys:
+                key = f"{m}_mean"
+                if b[key] is not None:
+                    b[key] /= b["n"]
+    return out
+
+
 def parse_indices(spec: str) -> list[int]:
     """Parse "0", "0,1,2", "0-4", or "0-2,5,7-9" into a sorted unique list."""
     out: set[int] = set()
@@ -206,7 +247,23 @@ def format_proposal_line(
         f"KL_rev[max]={summary['kl_reverse_max']:.3f} "
         f"KL_fwd[max]={summary['kl_forward_max']:.3f}"
     )
-    return main_line + "\n" + metrics_line + "\n" + extreme_line
+
+    buckets = bucket_metrics(per_pos_metrics, acceptance_length, proposal_len)
+    bucket_lines = []
+    for name in ("accepted", "mismatch", "trailing"):
+        b = buckets[name]
+        if b["n"] == 0:
+            continue
+        bucket_lines.append(
+            f"  {name:<9}[n={b['n']:<3}]: "
+            f"p_dot_q={b['p_dot_q_mean']:.3f} "
+            f"p_min_q={b['p_min_q_mean']:.3f} "
+            f"top1_agree={b['top1_agree_mean']:.2f} "
+            f"KL_rev={b['kl_reverse_mean']:.3f} "
+            f"KL_fwd={b['kl_forward_mean']:.3f}"
+        )
+
+    return "\n".join([main_line, metrics_line, extreme_line, *bucket_lines])
 
 
 def trace_one_sample(
@@ -363,6 +420,9 @@ def trace_one_sample(
                     for tid, p in target_topk
                 ],
                 "per_position": per_pos_metrics,
+                "buckets": bucket_metrics(
+                    per_pos_metrics, acceptance_length, proposal_len
+                ),
                 "stop": stop_hit,
             }
             print(json.dumps(record, ensure_ascii=False), file=out_stream)
