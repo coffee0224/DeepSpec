@@ -94,6 +94,7 @@ def compute_per_position_metrics(
     top1_agree = (p.argmax(-1) == q.argmax(-1)).float()
     target_top1_idx = p.argmax(-1, keepdim=True)
     target_top1_in_q = q.gather(-1, target_top1_idx).squeeze(-1)
+    target_top1_prob = p.max(-1).values
     draft_top1_prob = q.max(-1).values
     kl_reverse = (p * (p_safe.log() - q_safe.log())).sum(-1)
     kl_forward = (q * (q_safe.log() - p_safe.log())).sum(-1)
@@ -103,6 +104,7 @@ def compute_per_position_metrics(
         "p_min_q": p_min_q.tolist(),
         "top1_agree": top1_agree.tolist(),
         "target_top1_in_q": target_top1_in_q.tolist(),
+        "target_top1_prob": target_top1_prob.tolist(),
         "draft_top1_prob": draft_top1_prob.tolist(),
         "kl_reverse": kl_reverse.tolist(),
         "kl_forward": kl_forward.tolist(),
@@ -226,6 +228,7 @@ def format_proposal_line(
         f"p_min_q={summary['p_min_q_mean']:.3f} "
         f"top1_agree={summary['top1_agree_mean']:.2f} "
         f"tgt_top1_in_q={summary['target_top1_in_q_mean']:.3f} "
+        f"tgt_top1_prob={summary['target_top1_prob_mean']:.3f} "
         f"draft_top1_prob={summary['draft_top1_prob_mean']:.3f} "
         f"KL_rev={summary['kl_reverse_mean']:.3f} "
         f"KL_fwd={summary['kl_forward_mean']:.3f}"
@@ -248,6 +251,8 @@ def format_proposal_line(
             f"p_dot_q={b['p_dot_q_mean']:.3f} "
             f"p_min_q={b['p_min_q_mean']:.3f} "
             f"top1_agree={b['top1_agree_mean']:.2f} "
+            f"tgt_top1={b['target_top1_prob_mean']:.3f} "
+            f"draft_top1={b['draft_top1_prob_mean']:.3f} "
             f"KL_rev={b['kl_reverse_mean']:.3f} "
             f"KL_fwd={b['kl_forward_mean']:.3f}"
         )
