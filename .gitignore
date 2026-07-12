@@ -8,4 +8,5 @@ logs/
 *.egg-info/
 build/
 dist/
+result/
 .DS_Store
